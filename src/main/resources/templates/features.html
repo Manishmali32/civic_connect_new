@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Features')}"></head>
+<body>
+<nav th:replace="~{fragments/navbar :: public-navbar('features')}"></nav>
+
+<section class="section">
+    <div class="container">
+        <div class="text-center mb-5">
+            <span class="hero-badge mb-3"><i class="bi bi-stars"></i> Capabilities</span>
+            <h1 class="section-title mt-3">Powerful features, simple experience</h1>
+            <p class="section-subtitle">Everything citizens and administrators need to close the loop on civic issues.</p>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-md-6 col-lg-4">
+                <div class="feature-card">
+                    <div class="feature-icon"><i class="bi bi-pencil-square"></i></div>
+                    <h5 class="fw-bold mb-2">Guided Reporting</h5>
+                    <p class="text-muted-cc mb-0">A clean, validated form for title, description, and category selection.</p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-4">
+                <div class="feature-card">
+                    <div class="feature-icon"><i class="bi bi-image"></i></div>
+                    <h5 class="fw-bold mb-2">Image Upload with Preview</h5>
+                    <p class="text-muted-cc mb-0">Attach a photo and see an instant preview before submitting.</p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-4">
+                <div class="feature-card">
+                    <div class="feature-icon"><i class="bi bi-pin-map"></i></div>
+                    <h5 class="fw-bold mb-2">Interactive Map</h5>
+                    <p class="text-muted-cc mb-0">Powered by Leaflet.js and OpenStreetMap — click to drop a precise marker.</p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-4">
+                <div class="feature-card">
+                    <div class="feature-icon"><i class="bi bi-list-check"></i></div>
+                    <h5 class="fw-bold mb-2">Status Tracking</h5>
+                    <p class="text-muted-cc mb-0">Every complaint moves through Submitted, In Progress, and Resolved.</p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-4">
+                <div class="feature-card">
+                    <div class="feature-icon"><i class="bi bi-envelope-check"></i></div>
+                    <h5 class="fw-bold mb-2">Email Notifications</h5>
+                    <p class="text-muted-cc mb-0">Automatic emails whenever a complaint's status is updated.</p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-4">
+                <div class="feature-card">
+                    <div class="feature-icon"><i class="bi bi-speedometer2"></i></div>
+                    <h5 class="fw-bold mb-2">Admin Analytics</h5>
+                    <p class="text-muted-cc mb-0">Dashboard cards show total, pending, and resolved complaint counts.</p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-4">
+                <div class="feature-card">
+                    <div class="feature-icon"><i class="bi bi-funnel"></i></div>
+                    <h5 class="fw-bold mb-2">Search &amp; Filter</h5>
+                    <p class="text-muted-cc mb-0">Admins can search by keyword and filter by category or status instantly.</p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-4">
+                <div class="feature-card">
+                    <div class="feature-icon"><i class="bi bi-lock"></i></div>
+                    <h5 class="fw-bold mb-2">Secure Authentication</h5>
+                    <p class="text-muted-cc mb-0">Session-based login with BCrypt password hashing and role-based access.</p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-4">
+                <div class="feature-card">
+                    <div class="feature-icon"><i class="bi bi-phone"></i></div>
+                    <h5 class="fw-bold mb-2">Fully Responsive</h5>
+                    <p class="text-muted-cc mb-0">A premium experience across desktop, tablet, and mobile devices.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

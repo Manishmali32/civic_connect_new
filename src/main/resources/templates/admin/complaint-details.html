@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('Manage Complaint')}"></head>
+<body>
+<div class="dash-wrapper">
+    <div th:replace="~{fragments/sidebar :: admin-sidebar('dashboard')}"></div>
+    <div th:replace="~{fragments/sidebar :: sidebar-overlay}"></div>
+
+    <main class="dash-main">
+        <div th:replace="~{fragments/topbar :: topbar('Manage Complaint', 'Admin')}"></div>
+
+        <div class="dash-content">
+            <a th:href="@{/admin/dashboard}" class="text-muted-cc small mb-3 d-inline-block">
+                <i class="bi bi-arrow-left me-1"></i> Back to Dashboard
+            </a>
+
+            <div th:if="${param.updated}" class="alert-cc alert-cc-success alert-auto-dismiss mb-4">
+                <i class="bi bi-check-circle me-1"></i> Status updated and citizen notified by email.
+            </div>
+
+            <div class="row g-4">
+                <div class="col-lg-7">
+                    <div class="cc-card p-4 mb-4">
+                        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+                            <h4 class="fw-bold mb-0" th:text="${complaint.title}">Pothole on Main St</h4>
+                            <span class="badge-cc"
+                                  th:classappend="${complaint.status.name() == 'SUBMITTED'} ? 'badge-submitted' : (${complaint.status.name() == 'IN_PROGRESS'} ? 'badge-in-progress' : 'badge-resolved')"
+                                  th:text="${complaint.status.displayName}">Submitted</span>
+                        </div>
+                        <span class="badge-cc badge-cat mb-3" th:text="${complaint.category.displayName}">Road Damage</span>
+                        <p class="text-muted-cc" th:text="${complaint.description}">Description...</p>
+
+                        <hr style="border-color: var(--border);"/>
+                        <div class="row small text-muted-cc">
+                            <div class="col-6">
+                                <i class="bi bi-person me-1"></i> Reported by
+                                <div class="text-white fw-semibold" th:text="${complaint.reportedBy.fullName}">Jane Doe</div>
+                            </div>
+                            <div class="col-6">
+                                <i class="bi bi-envelope me-1"></i> Contact
+                                <div class="text-white fw-semibold" th:text="${complaint.reportedBy.email}">jane@example.com</div>
+                            </div>
+                            <div class="col-6 mt-3">
+                                <i class="bi bi-calendar3 me-1"></i> Reported on
+                                <div class="text-white fw-semibold" th:text="${#temporals.format(complaint.createdAt, 'dd MMM yyyy, hh:mm a')}">01 Jan 2026</div>
+                            </div>
+                            <div class="col-6 mt-3">
+                                <i class="bi bi-clock-history me-1"></i> Last updated
+                                <div class="text-white fw-semibold" th:text="${#temporals.format(complaint.updatedAt, 'dd MMM yyyy, hh:mm a')}">01 Jan 2026</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="cc-card p-4" th:if="${complaint.imagePath}">
+                        <h6 class="fw-bold mb-3"><i class="bi bi-camera me-2 text-primary"></i>Attached Photo</h6>
+                        <img th:src="@{${complaint.imagePath}}" class="img-fluid rounded" style="border:1px solid var(--border);" alt="Complaint photo"/>
+                    </div>
+                </div>
+
+                <div class="col-lg-5">
+                    <div class="cc-card p-4 mb-4">
+                        <h6 class="fw-bold mb-3"><i class="bi bi-arrow-repeat me-2 text-primary"></i>Update Status</h6>
+                        <form th:action="@{/admin/complaints/{id}/status(id=${complaint.id})}" method="post">
+                            <select name="status" class="form-select mb-3">
+                                <option th:each="st : ${statuses}" th:value="${st}" th:selected="${st == complaint.status}" th:text="${st.displayName}">Status</option>
+                            </select>
+                            <button type="submit" class="btn btn-primary w-100">
+                                <i class="bi bi-check2-circle me-1"></i> Update Status &amp; Notify Citizen
+                            </button>
+                        </form>
+                    </div>
+
+                    <div class="cc-card p-4 mb-4">
+                        <h6 class="fw-bold mb-3"><i class="bi bi-pin-map me-2 text-primary"></i>Reported Location</h6>
+                        <div id="map" class="leaflet-map-small"></div>
+                        <p class="text-muted-cc small mt-3 mb-0" th:if="${complaint.locationAddress}" th:text="${complaint.locationAddress}">Address</p>
+                    </div>
+
+                    <div class="cc-card p-4">
+                        <h6 class="fw-bold mb-3 text-danger"><i class="bi bi-exclamation-triangle me-2"></i>Danger Zone</h6>
+                        <p class="text-muted-cc small">Deleting a complaint is permanent and cannot be undone.</p>
+                        <button type="button" class="btn btn-danger w-100" data-bs-toggle="modal" data-bs-target="#deleteModal">
+                            <i class="bi bi-trash me-1"></i> Delete Complaint
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Confirm Deletion</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                Are you sure you want to permanently delete this complaint? This action cannot be undone.
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-light-cc" data-bs-dismiss="modal">Cancel</button>
+                <form th:action="@{/admin/complaints/{id}/delete(id=${complaint.id})}" method="post">
+                    <button type="submit" class="btn btn-danger">Yes, Delete</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script th:src="@{/js/main.js}"></script>
+<script th:src="@{/js/map.js}"></script>
+<script th:inline="javascript">
+    document.addEventListener('DOMContentLoaded', function () {
+        const lat = /*[[${complaint.latitude}]]*/ null;
+        const lng = /*[[${complaint.longitude}]]*/ null;
+        const title = /*[[${complaint.title}]]*/ 'Complaint';
+        initViewOnlyMap('map', lat, lng, title);
+    });
+</script>
+</body>
+</html>

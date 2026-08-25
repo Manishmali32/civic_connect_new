@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head('My Profile')}"></head>
+<body>
+<div class="dash-wrapper">
+    <div th:replace="~{fragments/sidebar :: citizen-sidebar('profile')}"></div>
+    <div th:replace="~{fragments/sidebar :: sidebar-overlay}"></div>
+
+    <main class="dash-main">
+        <div th:replace="~{fragments/topbar :: topbar('My Profile', ${user.fullName})}"></div>
+
+        <div class="dash-content">
+            <div class="row justify-content-center">
+                <div class="col-lg-7">
+
+                    <div class="cc-card p-4 mb-4 text-center">
+                        <div class="avatar-circle mx-auto mb-3" style="width:64px;height:64px;font-size:1.4rem;"
+                             th:text="${#strings.substring(user.fullName, 0, 1)}">U</div>
+                        <h5 class="fw-bold mb-0" th:text="${user.fullName}">Jane Doe</h5>
+                        <p class="text-muted-cc small" th:text="${user.email}">jane@example.com</p>
+                    </div>
+
+                    <div class="cc-card p-4">
+                        <h6 class="fw-bold mb-3">Edit Profile</h6>
+
+                        <div th:if="${successMessage}" class="alert-cc alert-cc-success mb-3" th:text="${successMessage}"></div>
+
+                        <form th:action="@{/citizen/profile}" th:object="${profileUpdateRequest}" method="post" class="needs-validation" novalidate>
+                            <div class="mb-3">
+                                <label class="form-label">Email Address</label>
+                                <input type="email" class="form-control" th:value="${user.email}" disabled/>
+                                <div class="form-text text-faint-cc">Email cannot be changed.</div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Full Name</label>
+                                <input type="text" th:field="*{fullName}" class="form-control"
+                                       th:classappend="${#fields.hasErrors('fullName')} ? 'is-invalid' : ''" required/>
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('fullName')}" th:errors="*{fullName}">Error</div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Phone Number</label>
+                                <input type="text" th:field="*{phoneNumber}" class="form-control"
+                                       th:classappend="${#fields.hasErrors('phoneNumber')} ? 'is-invalid' : ''" required/>
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('phoneNumber')}" th:errors="*{phoneNumber}">Error</div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Address</label>
+                                <textarea th:field="*{address}" rows="3" class="form-control"></textarea>
+                            </div>
+                            <button type="submit" class="btn btn-primary">Save Changes</button>
+                        </form>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script th:src="@{/js/main.js}"></script>
+</body>
+</html>

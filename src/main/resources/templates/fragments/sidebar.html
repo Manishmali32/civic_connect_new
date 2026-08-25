@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<aside class="dash-sidebar" id="dashSidebar" th:fragment="citizen-sidebar(active)">
+    <div class="brand">
+        <span class="brand-badge"><i class="bi bi-shield-check"></i></span>
+        CivicConnect
+    </div>
+    <nav>
+        <a class="dash-nav-link" th:classappend="${active == 'dashboard'} ? 'active' : ''" th:href="@{/citizen/dashboard}">
+            <i class="bi bi-grid-1x2"></i> Dashboard
+        </a>
+        <a class="dash-nav-link" th:classappend="${active == 'new-complaint'} ? 'active' : ''" th:href="@{/citizen/complaints/new}">
+            <i class="bi bi-plus-circle"></i> Report Issue
+        </a>
+        <a class="dash-nav-link" th:classappend="${active == 'profile'} ? 'active' : ''" th:href="@{/citizen/profile}">
+            <i class="bi bi-person-circle"></i> My Profile
+        </a>
+        <a class="dash-nav-link" th:href="@{/}">
+            <i class="bi bi-house"></i> Back to Site
+        </a>
+        <hr style="border-color: var(--border);"/>
+        <form th:action="@{/logout}" method="post">
+            <button type="submit" class="dash-nav-link border-0 bg-transparent w-100 text-start">
+                <i class="bi bi-box-arrow-right"></i> Logout
+            </button>
+        </form>
+    </nav>
+</aside>
+
+<aside class="dash-sidebar" id="dashSidebar" th:fragment="admin-sidebar(active)">
+    <div class="brand">
+        <span class="brand-badge"><i class="bi bi-shield-check"></i></span>
+        CivicConnect
+    </div>
+    <nav>
+        <a class="dash-nav-link" th:classappend="${active == 'dashboard'} ? 'active' : ''" th:href="@{/admin/dashboard}">
+            <i class="bi bi-grid-1x2"></i> Dashboard
+        </a>
+        <a class="dash-nav-link" th:href="@{/}">
+            <i class="bi bi-house"></i> Back to Site
+        </a>
+        <hr style="border-color: var(--border);"/>
+        <form th:action="@{/logout}" method="post">
+            <button type="submit" class="dash-nav-link border-0 bg-transparent w-100 text-start">
+                <i class="bi bi-box-arrow-right"></i> Logout
+            </button>
+        </form>
+    </nav>
+</aside>
+
+<div class="sidebar-overlay" id="sidebarOverlay" th:fragment="sidebar-overlay"
+     style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:1040;"></div>
+</body>
+</html>
