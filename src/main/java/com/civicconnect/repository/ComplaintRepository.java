@@ -1,3 +1,4 @@
+
 package com.civicconnect.repository;
 
 import com.civicconnect.entity.Complaint;
@@ -19,12 +20,14 @@ public interface ComplaintRepository extends JpaRepository<Complaint, Long> {
     long countByStatus(ComplaintStatus status);
 
     @Query("SELECT c FROM Complaint c WHERE " +
-            "(:keyword IS NULL OR LOWER(c.title) LIKE LOWER(CONCAT('%', :keyword, '%')) " +
+            "(:keyword = '' OR LOWER(c.title) LIKE LOWER(CONCAT('%', :keyword, '%')) " +
             "OR LOWER(c.description) LIKE LOWER(CONCAT('%', :keyword, '%'))) " +
             "AND (:category IS NULL OR c.category = :category) " +
             "AND (:status IS NULL OR c.status = :status) " +
             "ORDER BY c.createdAt DESC")
-    List<Complaint> searchAndFilter(@Param("keyword") String keyword,
-                                     @Param("category") ComplaintCategory category,
-                                     @Param("status") ComplaintStatus status);
+    List<Complaint> searchAndFilter(
+            @Param("keyword") String keyword,
+            @Param("category") ComplaintCategory category,
+            @Param("status") ComplaintStatus status
+    );
 }
