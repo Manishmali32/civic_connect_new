@@ -9,7 +9,7 @@ import java.io.File;
 
 /**
  * Exposes the file-system upload directory as a public static resource
- * location so complaint images can be rendered directly in Thymeleaf views.
+ * location so complaint images can be rendered directly by the React frontend.
  */
 @Configuration
 public class WebConfig implements WebMvcConfigurer {

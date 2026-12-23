@@ -1,219 +1,64 @@
-# CivicConnect
+# CivicConnect – Smart Citizen Complaint Management
 
-A modern, production-ready **Civic Issue Reporting System** built with Spring Boot, Spring MVC, Thymeleaf, and PostgreSQL. Citizens can report public problems — potholes, drainage issues, garbage, water leakage, broken street lights, traffic signal issues, and more — and track them through to resolution, while administrators manage, triage, and resolve complaints from a dedicated dashboard.
+Citizens report civic problems (potholes, drainage, garbage, water, street lights, traffic…) with a photo and a GPS-assisted map location, then track them to resolution. Admins triage, assign departments and update status.
 
-![Java](https://img.shields.io/badge/Java-21-orange)
-![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.3-green)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-blue)
-![License](https://img.shields.io/badge/License-MIT-lightgrey)
+**Stack:** Spring Boot 3.3 / Java 21 / PostgreSQL (REST API, session-cookie auth) + React 19 / Vite / Tailwind / React Router / Axios / Recharts / React-Leaflet (OpenStreetMap + Nominatim).
 
----
-
-## Table of Contents
-
-- [Features](#features)
-- [Technologies](#technologies)
-- [Project Structure](#project-structure)
-- [Installation](#installation)
-- [Database Setup](#database-setup)
-- [How to Run](#how-to-run)
-- [Default Admin Credentials](#default-admin-credentials)
-- [Environment Variables](#environment-variables)
-- [Deployment Guide](#deployment-guide)
-- [Screenshots](#screenshots--pages)
-
----
-
-## Features
-
-### Citizen
-- Register, log in, log out (session-based authentication)
-- Edit profile (name, phone, address)
-- Submit a complaint with title, description, category, one photo, and a map location
-- Track the status of every submitted complaint
-- Receive an email notification whenever a complaint's status changes
-
-### Admin
-- Dashboard with total / pending / resolved complaint counts
-- View all complaints and full complaint details
-- Search complaints by keyword
-- Filter complaints by category and status
-- Update complaint status (Submitted → In Progress → Resolved)
-- Delete inappropriate complaints
-
-### Platform
-- Session-based authentication with Spring Security and BCrypt password hashing
-- Role-based authorization (`ROLE_CITIZEN`, `ROLE_ADMIN`)
-- Interactive map location selection using Leaflet.js + OpenStreetMap
-- Server-side and client-side form validation
-- Centralized exception handling with friendly error pages (404, 403)
-- Premium, dark-themed, fully responsive SaaS-style UI
-
----
-
-## Technologies
-
-**Backend:** Java 21, Spring Boot 3.3, Spring MVC, Spring Data JPA, Spring Security, Hibernate, Maven
-**Frontend:** Thymeleaf, HTML5, CSS3, JavaScript, Bootstrap 5, Bootstrap Icons, Leaflet.js, OpenStreetMap
-**Database:** PostgreSQL 16
-**Other:** Spring Mail (email notifications), BCrypt, Docker
-
----
-
-## Project Structure
-
+## Project layout
 ```
-civicconnect/
-├── src/main/java/com/civicconnect/
-│   ├── config/          # Security, web (uploads), and data-seed configuration
-│   ├── controller/      # MVC controllers (Home, Auth, Citizen, Admin)
-│   ├── security/        # UserDetails / UserDetailsService implementations
-│   ├── entity/          # JPA entities (User, Role, Complaint, enums)
-│   ├── repository/      # Spring Data JPA repositories
-│   ├── service/         # Service interfaces
-│   │   └── impl/        # Service implementations
-│   ├── dto/              # Request DTOs with validation annotations
-│   └── exception/        # Custom exceptions + global exception handler
-├── src/main/resources/
-│   ├── templates/         # Thymeleaf views (fragments, auth, citizen, admin, error)
-│   ├── static/css/js/images
-│   └── application.properties
-├── Dockerfile
-├── docker-compose.yml
-└── pom.xml
+pom.xml, src/main/java/com/civicconnect/   Spring Boot API
+  controller/api/   REST controllers (public, auth, citizen, admin) + ApiExceptionHandler
+  config/           SecurityConfig (CORS, CSRF cookie, JSON login), DataInitializer (roles, admin, departments)
+  entity/ repository/ service/ dto/        domain layer (Department, ComplaintStatusHistory, Notification added)
+frontend/           React app (src/pages, components, services, context, routes, layouts)
+Dockerfile, docker-compose.yml, .env.example
 ```
 
----
+## Run locally
+Prerequisites: Java 21, Maven 3.9+, PostgreSQL, Node 20+.
 
-## Installation
-
-### Prerequisites
-- Java 21 (JDK)
-- Maven 3.9+ (or use the included wrapper if present)
-- PostgreSQL 14+
-- IntelliJ IDEA (recommended) or any Java IDE
-
-### Clone / Import
-1. Unzip the project.
-2. Open IntelliJ IDEA → **File → Open** → select the `civicconnect` folder.
-3. IntelliJ will automatically detect the `pom.xml` and import all Maven dependencies.
-
----
-
-## Database Setup
-
-1. Make sure PostgreSQL is running locally.
-2. Unlike MySQL, PostgreSQL does **not** auto-create databases from the JDBC URL, so create it manually first:
-
-```sql
-CREATE DATABASE civicconnect_db;
-```
-
-3. Update credentials in `src/main/resources/application.properties` if your PostgreSQL username/password differ from the defaults (`postgres` / `postgres`), or set the environment variables described below.
-
-Hibernate is configured with `spring.jpa.hibernate.ddl-auto=update`, so all required tables (`users`, `roles`, `user_roles`, `complaints`) are created automatically on startup.
-
----
-
-## How to Run
-
-### Option 1 — IntelliJ IDEA
-1. Open the project as described above.
-2. Locate `CivicConnectApplication.java`.
-3. Right-click → **Run 'CivicConnectApplication'**.
-4. Visit **http://localhost:8080**.
-
-### Option 2 — Command Line
 ```bash
-mvn clean install
+# 1. database
+createdb civicconnect_db            # or: CREATE DATABASE civicconnect_db;
+
+# 2. backend (http://localhost:8080) – defaults: postgres/postgres on localhost
 mvn spring-boot:run
-```
 
-### Option 3 — Docker Compose (App + PostgreSQL)
+# 3. frontend (http://localhost:5173, proxies /api and /uploads to :8080)
+cd frontend && npm install && npm run dev
+```
+Open http://localhost:5173. Tables are created by Hibernate (`ddl-auto=update`).
+
+**Default admin:** `admin@civicconnect.com` / `Admin@123` – created on first start. **Change it** via `ADMIN_EMAIL` / `ADMIN_PASSWORD` before first run in any shared environment.
+
+## Environment variables (backend)
+`DB_HOST, DB_PORT, DB_NAME, DB_USERNAME, DB_PASSWORD, DB_SSLMODE, PORT, UPLOAD_DIR, ADMIN_EMAIL, ADMIN_PASSWORD, CORS_ALLOWED_ORIGINS, SESSION_COOKIE_SECURE, MAIL_ENABLED`
+Frontend (optional, `frontend/.env.example`): `VITE_NOMINATIM_URL`, `VITE_NOMINATIM_EMAIL`.
+
+## Map & location
+"Use My Current Location" uses the browser Geolocation API only on click (never assumed); if denied or unavailable you get a clear message and can click the map, drag the pin, or search a place. Coordinates and address are submitted with the complaint. Geolocation needs HTTPS in production (localhost is exempt). Address lookup uses Nominatim following its policy: serialized requests ≥1.1 s apart, caching, search only on explicit submit, debounced reverse geocoding. For heavy traffic use your own Nominatim instance (`VITE_NOMINATIM_URL`).
+
+## API summary
+- Public: `GET /api/public/stats`, `GET /api/public/csrf`
+- Auth: `POST /api/auth/register`, `POST /api/auth/login` (form `email`,`password`), `POST /api/auth/logout`, `GET /api/auth/me`
+- Citizen: `/api/citizen/stats`, `/complaints` (GET, POST multipart), `/complaints/{id}`, `PUT /profile`, `/notifications`, `/notifications/unread-count`, `/notifications/{id}/read`, `/notifications/read-all`
+- Admin: `/api/admin/stats?days=`, `/departments`, `/complaints` (paged, filters), `/complaints/map`, `/complaints/{id}`, `PATCH …/status`, `PATCH …/department`, `DELETE …/{id}`
+
+Auth is the session cookie (JSESSIONID) with CSRF cookie `XSRF-TOKEN` / header `X-XSRF-TOKEN`; the SPA handles this automatically. Responses use DTOs – password hashes are never exposed.
+
+## Deploy (Docker)
 ```bash
-docker-compose up --build
+cp .env.example .env   # set DB_PASSWORD and ADMIN_PASSWORD
+docker compose up --build
 ```
-Then visit **http://localhost:8080**.
+Open http://localhost. Only the nginx container is published; it serves the SPA and proxies `/api` and `/uploads` to the backend (same origin, so cookies/CSRF work). In production put TLS in front, set `SESSION_COOKIE_SECURE=true` and `CORS_ALLOWED_ORIGINS` to your site URL.
 
----
+## What changed from the original
+- Thymeleaf UI, MVC controllers, templates/static and the HTML error handler were **removed**, replaced by the React app and JSON API (auth, entities, repositories and services were kept; additions listed above).
+- New: departments (seeded, manual assignment), dated status history, in-app notifications, lat/lng validation, upload validation by file signature (JPEG/PNG/GIF/WebP), admin analytics and map.
+- The old Contact page form never sent anything, so it was replaced with contact details.
+- Single active session per user (`maximumSessions(1)`) is preserved.
+- AI features (`AiComplaint*`) are untouched and not wired into the UI – deliberately deferred.
 
-## Default Admin Credentials
-
-A default administrator account is automatically seeded on first startup:
-
-| Field    | Value                      |
-|----------|-----------------------------|
-| Email    | `admin@civicconnect.com`    |
-| Password | `Admin@123`                 |
-
-> ⚠️ Change this password immediately in a production environment.
-
-Citizens can self-register from the **Register** page.
-
----
-
-## Environment Variables
-
-| Variable         | Description                              | Default              |
-|-------------------|-------------------------------------------|-----------------------|
-| `DB_HOST`         | PostgreSQL host                           | `localhost`           |
-| `DB_PORT`         | PostgreSQL port                           | `5432`                |
-| `DB_NAME`         | Database name                             | `civicconnect_db`     |
-| `DB_USERNAME`     | PostgreSQL username                       | `postgres`             |
-| `DB_PASSWORD`     | PostgreSQL password                       | `postgres`             |
-| `PORT`            | Application port                          | `8080`                |
-| `UPLOAD_DIR`      | Directory for uploaded complaint images   | `uploads`              |
-| `MAIL_ENABLED`    | Enable/disable email notifications        | `false`                |
-| `MAIL_HOST`       | SMTP host                                 | `smtp.gmail.com`       |
-| `MAIL_PORT`       | SMTP port                                 | `587`                  |
-| `MAIL_USERNAME`   | SMTP username / from-address              | *(empty)*               |
-| `MAIL_PASSWORD`   | SMTP password / app password              | *(empty)*               |
-
-To enable real email notifications, set `MAIL_ENABLED=true` along with valid SMTP credentials (e.g. a Gmail App Password).
-
----
-
-## Deployment Guide
-
-### Render / Railway
-1. Push this project to a GitHub repository.
-2. Create a new **Web Service** on Render or Railway and point it at the repo.
-3. Set the build command to `mvn clean package -DskipTests` and the start command to `java -jar target/civicconnect.jar`.
-4. Provision a PostgreSQL database add-on (or use an external PostgreSQL instance) and set the environment variables listed above (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD`). Both Render and Railway offer managed PostgreSQL out of the box.
-5. Set `UPLOAD_DIR` to a persistent disk path if the platform supports it, since uploaded images are stored on the filesystem.
-
-### Docker
-```bash
-docker build -t civicconnect .
-docker run -p 8080:8080 \
-  -e DB_HOST=<your-postgres-host> \
-  -e DB_USERNAME=<user> \
-  -e DB_PASSWORD=<password> \
-  civicconnect
-```
-
-Or simply use the provided `docker-compose.yml` to spin up both the app and a PostgreSQL container together:
-```bash
-docker-compose up --build
-```
-
----
-
-## Screenshots & Pages
-
-- Landing Page — hero, live stats, features, how-it-works, CTA, footer
-- About / Features / Contact
-- Login / Register
-- Citizen Dashboard — stats + complaint table
-- Report Issue form — with map, category, and image preview
-- Complaint Details — status timeline + read-only map
-- Citizen Profile
-- Admin Dashboard — stats, search, filters, complaint table
-- Admin Complaint Management — status update, delete, map view
-- 404 and Access Denied pages
-
----
-
-## License
-
-This project is provided as-is for educational and portfolio purposes.
+## Verification status
+Frontend: lint and production build pass; a 28-step browser end-to-end run (Playwright) passed against a stub of the API contract with mocked map/geocoding. The Java backend could not be compiled in the authoring environment (no Maven access), so run `mvn -DskipTests compile` first and fix anything it reports.

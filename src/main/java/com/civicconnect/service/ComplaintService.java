@@ -20,6 +20,9 @@ public interface ComplaintService {
 
     Complaint updateStatus(Long complaintId, ComplaintStatus newStatus);
 
+    /** Assigns (or, with a null departmentId, clears) the department of a complaint. */
+    Complaint assignDepartment(Long complaintId, Long departmentId);
+
     void deleteComplaint(Long id);
 
     List<Complaint> searchAndFilter(String keyword, ComplaintCategory category, ComplaintStatus status);

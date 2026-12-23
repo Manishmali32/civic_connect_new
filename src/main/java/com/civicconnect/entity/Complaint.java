@@ -46,6 +46,11 @@ public class Complaint {
     @JoinColumn(name = "user_id", nullable = false)
     private User reportedBy;
 
+    /** Department the complaint is assigned to; null until an admin assigns one. */
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "department_id")
+    private Department department;
+
     @Column(updatable = false)
     private LocalDateTime createdAt;
 
