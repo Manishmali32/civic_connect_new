@@ -1,3 +1,4 @@
+
 package com.civicconnect.service;
 
 import com.google.genai.Client;
@@ -17,6 +18,22 @@ public class GeminiService {
                 null
         );
 
-        return response.text();
+        if (response == null || response.text() == null) {
+            throw new RuntimeException("Gemini returned an empty response");
+        }
+
+        String result = response.text().trim();
+
+        if (result.startsWith("```json")) {
+            result = result.substring(7);
+        } else if (result.startsWith("```")) {
+            result = result.substring(3);
+        }
+
+        if (result.endsWith("```")) {
+            result = result.substring(0, result.length() - 3);
+        }
+
+        return result.trim();
     }
 }

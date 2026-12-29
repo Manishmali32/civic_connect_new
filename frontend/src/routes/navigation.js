@@ -1,5 +1,7 @@
+
 import {
   Bell,
+  ClipboardCheck,
   ClipboardList,
   History,
   LayoutDashboard,
@@ -22,5 +24,6 @@ export const CITIZEN_NAV = [
 export const ADMIN_NAV = [
   { to: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/admin/complaints', label: 'Complaints', icon: ClipboardList },
+  { to: '/admin/human-review/pending', label: 'AI Human Review', icon: ClipboardCheck },
   { to: '/admin/map', label: 'Complaint Map', icon: MapPinned },
 ]

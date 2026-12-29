@@ -166,8 +166,13 @@ public class SecurityConfig {
         );
 
         config.setAllowedHeaders(
-                List.of("Content-Type", "X-XSRF-TOKEN", "Accept",
-                        "X-Requested-With")
+                List.of(
+                        "Content-Type",
+                        "Authorization",
+                        "X-XSRF-TOKEN",
+                        "Accept",
+                        "X-Requested-With"
+                )
         );
 
         config.setAllowCredentials(true);

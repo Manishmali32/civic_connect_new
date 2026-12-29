@@ -22,3 +22,10 @@ export const updateStatus = (id, status) =>
 export const assignDepartment = (id, departmentId) =>
   api.patch(`/api/admin/complaints/${id}/department`, { departmentId }).then((r) => r.data)
 export const deleteComplaint = (id) => api.delete(`/api/admin/complaints/${id}`)
+
+export const getPendingHumanReviews = () =>
+  api.get('/api/admin/human-review/pending').then((r) => r.data)
+
+export const completeHumanReview = (id, review) =>
+  api.put(`/api/admin/human-review/${id}/complete`, review).then((r) => r.data)
+

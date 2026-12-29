@@ -1,3 +1,4 @@
+
 package com.civicconnect.entity;
 
 import jakarta.persistence.*;
@@ -30,13 +31,14 @@ public class Complaint {
     @Column(nullable = false, length = 20)
     private ComplaintStatus status = ComplaintStatus.SUBMITTED;
 
+    @Column(nullable = false, length = 20)
+    private String priority = "MEDIUM";
+
     @Column(length = 255)
     private String imagePath;
 
-    @Column
     private Double latitude;
 
-    @Column
     private Double longitude;
 
     @Column(length = 255)
@@ -46,10 +48,20 @@ public class Complaint {
     @JoinColumn(name = "user_id", nullable = false)
     private User reportedBy;
 
-    /** Department the complaint is assigned to; null until an admin assigns one. */
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "department_id")
     private Department department;
+
+    @Column(nullable = false)
+    private boolean requiresHumanReview = false;
+
+    @Column(length = 20)
+    private String humanReviewDecision;
+
+    @Column(length = 1000)
+    private String humanReviewRemarks;
+
+    private LocalDateTime humanReviewedAt;
 
     @Column(updatable = false)
     private LocalDateTime createdAt;

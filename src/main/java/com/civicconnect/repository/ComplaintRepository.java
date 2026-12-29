@@ -20,6 +20,8 @@ public interface ComplaintRepository extends JpaRepository<Complaint, Long> {
 
     List<Complaint> findAllByOrderByCreatedAtDesc();
 
+    List<Complaint> findByRequiresHumanReviewTrueOrderByCreatedAtDesc();
+
     long countByStatus(ComplaintStatus status);
 
     @Query("SELECT c FROM Complaint c WHERE " +
@@ -34,9 +36,6 @@ public interface ComplaintRepository extends JpaRepository<Complaint, Long> {
             @Param("status") ComplaintStatus status
     );
 
-    // ---------- Added for the REST API / React admin dashboard ----------
-
-    /** Paged admin search; same keyword rules as searchAndFilter plus a department filter. */
     @Query("SELECT c FROM Complaint c LEFT JOIN c.department d WHERE " +
             "(:keyword = '' OR LOWER(c.title) LIKE LOWER(CONCAT('%', :keyword, '%')) " +
             "OR LOWER(c.description) LIKE LOWER(CONCAT('%', :keyword, '%'))) " +
@@ -51,7 +50,6 @@ public interface ComplaintRepository extends JpaRepository<Complaint, Long> {
             Pageable pageable
     );
 
-    /** Every complaint that has coordinates, for the admin map. */
     @Query("SELECT c FROM Complaint c LEFT JOIN c.department d WHERE " +
             "(:category IS NULL OR c.category = :category) " +
             "AND (:status IS NULL OR c.status = :status) " +
@@ -67,7 +65,6 @@ public interface ComplaintRepository extends JpaRepository<Complaint, Long> {
     @Query("SELECT c.category, COUNT(c) FROM Complaint c GROUP BY c.category")
     List<Object[]> countGroupedByCategory();
 
-    /** Department name is null for complaints that have not been assigned yet. */
     @Query("SELECT d.name, COUNT(c) FROM Complaint c LEFT JOIN c.department d GROUP BY d.name")
     List<Object[]> countGroupedByDepartment();
 
