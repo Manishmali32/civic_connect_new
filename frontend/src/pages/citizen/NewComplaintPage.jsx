@@ -9,64 +9,55 @@ import { SelectField, TextArea, TextField } from '../../components/ui/Form.jsx'
 import ImageUploader from '../../components/common/ImageUploader.jsx'
 import LocationPicker from '../../components/map/LocationPicker.jsx'
 import useToast from '../../hooks/useToast.js'
-import { analyzeComplaint, submitComplaint } from '../../services/citizenService.js'
+import { submitComplaint } from '../../services/citizenService.js'
 import { CATEGORY_LABELS } from '../../utils/status.js'
 import { validateComplaint } from '../../utils/validators.js'
 
-const CATEGORY_OPTIONS = Object.entries(CATEGORY_LABELS).map(([value, label]) => ({ value, label }))
+const CATEGORY_OPTIONS = Object.entries(CATEGORY_LABELS).map(
+  ([value, label]) => ({ value, label })
+)
 
 export default function NewComplaintPage() {
   const toast = useToast()
   const navigate = useNavigate()
 
-  const [values, setValues] = useState({ title: '', category: '', description: '' })
-  const [location, setLocation] = useState({ latitude: null, longitude: null, address: '' })
+  const [values, setValues] = useState({
+    title: '',
+    category: '',
+    description: '',
+  })
+
+  const [location, setLocation] = useState({
+    latitude: null,
+    longitude: null,
+    address: '',
+  })
+
   const [image, setImage] = useState(null)
   const [errors, setErrors] = useState({})
   const [formError, setFormError] = useState(null)
   const [submitting, setSubmitting] = useState(false)
   const [resolving, setResolving] = useState(false)
 
-  const [aiAnalysis, setAiAnalysis] = useState(null)
-  const [analyzing, setAnalyzing] = useState(false)
-  const [aiError, setAiError] = useState('')
-
   const set = (field) => (e) => {
-    setValues((v) => ({ ...v, [field]: e.target.value }))
-    setAiAnalysis(null)
+    setValues((previous) => ({
+      ...previous,
+      [field]: e.target.value,
+    }))
   }
 
   const mergeLocation = useCallback(
-    (partial) => setLocation((prev) => ({ ...prev, ...partial })),
+    (partial) => {
+      setLocation((previous) => ({
+        ...previous,
+        ...partial,
+      }))
+    },
     []
   )
 
-  async function handleAIAnalysis() {
-    if (!values.title.trim() || !values.description.trim() || !values.category) {
-      setAiError('Please enter complaint title, category and description.')
-      return
-    }
-
-    setAnalyzing(true)
-    setAiError('')
-    setAiAnalysis(null)
-
-    try {
-      const result = await analyzeComplaint(values)
-      setAiAnalysis(result)
-    } catch (err) {
-      setAiError(
-        err.response?.data?.message ||
-        err.message ||
-        'AI analysis failed. Please try again.'
-      )
-    } finally {
-      setAnalyzing(false)
-    }
-  }
-
-  async function onSubmit(e) {
-    e.preventDefault()
+  async function onSubmit(event) {
+    event.preventDefault()
 
     const found = validateComplaint({
       ...values,
@@ -94,16 +85,20 @@ export default function NewComplaintPage() {
       })
 
       toast.success(`Complaint #${created.id} submitted successfully.`)
-      navigate(`/citizen/complaints/${created.id}`, { replace: true })
-    } catch (err) {
-      const fe = { ...err.fieldErrors }
 
-      if (fe.latitude || fe.longitude) {
-        fe.location = fe.latitude || fe.longitude
+      navigate(`/citizen/complaints/${created.id}`, {
+        replace: true,
+      })
+    } catch (err) {
+      const fieldErrors = { ...(err.fieldErrors || {}) }
+
+      if (fieldErrors.latitude || fieldErrors.longitude) {
+        fieldErrors.location =
+          fieldErrors.latitude || fieldErrors.longitude
       }
 
-      setErrors(fe)
-      setFormError(err.message)
+      setErrors(fieldErrors)
+      setFormError(err.message || 'Unable to submit your complaint.')
     } finally {
       setSubmitting(false)
     }
@@ -157,42 +152,6 @@ export default function NewComplaintPage() {
             onChange={setImage}
             error={errors.image}
           />
-
-          <div className="border-t border-border pt-4 space-y-3">
-            <h3 className="font-semibold text-ink">
-              AI Complaint Analysis
-            </h3>
-
-            <p className="text-sm text-gray-500">
-              Let AI analyze your complaint before submitting it.
-            </p>
-
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={handleAIAnalysis}
-              loading={analyzing}
-              disabled={analyzing || submitting}
-            >
-              {analyzing ? 'Analyzing complaint...' : 'Analyze Complaint with AI'}
-            </Button>
-
-            {aiError && <Alert type="error">{aiError}</Alert>}
-
-            {aiAnalysis && (
-              <div className="rounded-lg border border-border p-4 space-y-2">
-                <h4 className="font-semibold text-ink">
-                  Analysis Result
-                </h4>
-
-                <pre className="whitespace-pre-wrap break-words text-sm text-ink">
-                  {typeof aiAnalysis === 'string'
-                    ? aiAnalysis
-                    : JSON.stringify(aiAnalysis, null, 2)}
-                </pre>
-              </div>
-            )}
-          </div>
         </Card>
 
         <Card className="space-y-4 p-5 sm:p-6">
@@ -221,9 +180,13 @@ export default function NewComplaintPage() {
             type="submit"
             size="lg"
             loading={submitting}
-            disabled={resolving || analyzing}
+            disabled={resolving || submitting}
           >
-            {resolving ? 'Finding address…' : 'Submit complaint'}
+            {resolving
+              ? 'Finding address…'
+              : submitting
+                ? 'AI is processing your complaint…'
+                : 'Submit complaint'}
           </Button>
         </div>
       </form>

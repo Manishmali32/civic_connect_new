@@ -2,7 +2,9 @@
 package com.civicconnect.service;
 
 import com.google.genai.Client;
+import com.google.genai.types.Content;
 import com.google.genai.types.GenerateContentResponse;
+import com.google.genai.types.Part;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -18,22 +20,26 @@ public class GeminiService {
                 null
         );
 
-        if (response == null || response.text() == null) {
-            throw new RuntimeException("Gemini returned an empty response");
-        }
+        return response.text();
+    }
 
-        String result = response.text().trim();
+    public String askGeminiWithImage(
+            String prompt,
+            byte[] imageBytes,
+            String mimeType
+    ) {
 
-        if (result.startsWith("```json")) {
-            result = result.substring(7);
-        } else if (result.startsWith("```")) {
-            result = result.substring(3);
-        }
+        Content content = Content.fromParts(
+                Part.fromText(prompt),
+                Part.fromBytes(imageBytes, mimeType)
+        );
 
-        if (result.endsWith("```")) {
-            result = result.substring(0, result.length() - 3);
-        }
+        GenerateContentResponse response = client.models.generateContent(
+                "gemini-3.5-flash-lite",
+                content,
+                null
+        );
 
-        return result.trim();
+        return response.text();
     }
 }

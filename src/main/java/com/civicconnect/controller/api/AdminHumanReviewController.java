@@ -85,6 +85,8 @@ public class AdminHumanReviewController {
                 complaint.getStatus().name(),
                 department == null ? null : department.getId(),
                 department == null ? null : department.getName(),
+                complaint.getAiAnalysisResult(),
+                complaint.getAiConfidenceScore(),
                 complaint.getCreatedAt()
         );
     }
@@ -104,6 +106,8 @@ public class AdminHumanReviewController {
             String status,
             Long departmentId,
             String departmentName,
+            String aiAnalysisResult,
+            Integer aiConfidenceScore,
             LocalDateTime createdAt
     ) {}
 }

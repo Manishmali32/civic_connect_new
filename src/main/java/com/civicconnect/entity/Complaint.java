@@ -63,6 +63,12 @@ public class Complaint {
 
     private LocalDateTime humanReviewedAt;
 
+    @Column(name = "ai_analysis_result", columnDefinition = "TEXT")
+    private String aiAnalysisResult;
+
+    @Column(name = "ai_confidence_score")
+    private Integer aiConfidenceScore;
+
     @Column(updatable = false)
     private LocalDateTime createdAt;
 

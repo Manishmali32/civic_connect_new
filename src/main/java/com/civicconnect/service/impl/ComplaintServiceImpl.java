@@ -10,20 +10,23 @@ import com.civicconnect.entity.User;
 import com.civicconnect.exception.ResourceNotFoundException;
 import com.civicconnect.repository.ComplaintRepository;
 import com.civicconnect.repository.DepartmentRepository;
-import com.civicconnect.service.ComplaintAnalysisService;
 import com.civicconnect.service.ComplaintService;
 import com.civicconnect.service.ComplaintTrackingService;
 import com.civicconnect.service.EmailService;
 import com.civicconnect.service.FileStorageService;
+import com.civicconnect.service.OrchestratorAgent;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 @Service
 public class ComplaintServiceImpl implements ComplaintService {
@@ -38,7 +41,7 @@ public class ComplaintServiceImpl implements ComplaintService {
     private final FileStorageService fileStorageService;
     private final EmailService emailService;
     private final ComplaintTrackingService trackingService;
-    private final ComplaintAnalysisService complaintAnalysisService;
+    private final OrchestratorAgent orchestratorAgent;
     private final ObjectMapper objectMapper;
 
     public ComplaintServiceImpl(
@@ -47,7 +50,7 @@ public class ComplaintServiceImpl implements ComplaintService {
             FileStorageService fileStorageService,
             EmailService emailService,
             ComplaintTrackingService trackingService,
-            ComplaintAnalysisService complaintAnalysisService,
+            OrchestratorAgent orchestratorAgent,
             ObjectMapper objectMapper) {
 
         this.complaintRepository = complaintRepository;
@@ -55,7 +58,7 @@ public class ComplaintServiceImpl implements ComplaintService {
         this.fileStorageService = fileStorageService;
         this.emailService = emailService;
         this.trackingService = trackingService;
-        this.complaintAnalysisService = complaintAnalysisService;
+        this.orchestratorAgent = orchestratorAgent;
         this.objectMapper = objectMapper;
     }
 
@@ -75,12 +78,12 @@ public class ComplaintServiceImpl implements ComplaintService {
         complaint.setPriority("MEDIUM");
         complaint.setRequiresHumanReview(false);
 
+        analyzeAndAssignUsingAI(complaint, request);
+
         if (request.getImage() != null && !request.getImage().isEmpty()) {
             String imagePath = fileStorageService.store(request.getImage());
             complaint.setImagePath(imagePath);
         }
-
-        analyzeAndAssignUsingAI(complaint);
 
         Complaint saved = complaintRepository.save(complaint);
 
@@ -95,154 +98,298 @@ public class ComplaintServiceImpl implements ComplaintService {
         return saved;
     }
 
-    private void analyzeAndAssignUsingAI(Complaint complaint) {
+    private void analyzeAndAssignUsingAI(
+            Complaint complaint,
+            ComplaintRequest request) {
 
         try {
-            String analysis = complaintAnalysisService.analyzeComplaint(
-                    complaint.getTitle(),
-                    complaint.getDescription(),
-                    complaint.getCategory().name()
+            Map<String, Object> aiResult =
+                    orchestratorAgent.processComplaint(
+                            complaint.getTitle(),
+                            complaint.getDescription(),
+                            complaint.getCategory().name(),
+                            request.getImage()
+                    );
+
+            if (aiResult == null || aiResult.isEmpty()) {
+                throw new IllegalStateException(
+                        "AI orchestrator returned an empty response."
+                );
+            }
+
+            JsonNode result = objectMapper.valueToTree(aiResult);
+
+            JsonNode complaintAnalysis = getObjectNode(
+                    result,
+                    "complaintAnalysis",
+                    "analysisResult",
+                    "validationResult"
             );
 
-            JsonNode result = objectMapper.readTree(analysis);
+            JsonNode priorityAnalysis = getObjectNode(
+                    result,
+                    "priorityAnalysis",
+                    "priorityResult",
+                    "riskAssessment"
+            );
 
-            int confidence = result.path("confidenceScore").asInt(0);
+            JsonNode departmentAnalysis = getObjectNode(
+                    result,
+                    "departmentAnalysis",
+                    "departmentAssignment",
+                    "departmentResult"
+            );
 
-            applyRecommendedPriority(result, complaint);
+            String status = result.path("status").asText("");
+
+            boolean categoryMatches =
+                    readBoolean(result, complaintAnalysis,
+                            "categoryMatches", "categoryCorrect");
+
+            boolean imageMatches =
+                    readBoolean(result, complaintAnalysis,
+                            "imageMatches");
+
+            boolean correctionRequired =
+                    readBoolean(result, complaintAnalysis,
+                            "citizenCorrectionRequired");
+
+            if ("AWAITING_CITIZEN_CORRECTION".equalsIgnoreCase(status)
+                    || correctionRequired
+                    || hasFalseValue(result, complaintAnalysis,
+                    "categoryMatches", "categoryCorrect")
+                    || hasFalseValue(result, complaintAnalysis,
+                    "imageMatches")) {
+
+                String message = result.path("message").asText(
+                        "Your complaint details do not match the selected category or image. Please correct them and submit again."
+                );
+
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        message
+                );
+            }
+
+            complaint.setAiAnalysisResult(
+                    objectMapper.writeValueAsString(aiResult)
+            );
+
+            int confidence = readInteger(
+                    result,
+                    priorityAnalysis,
+                    "confidenceScore"
+            );
+
+            complaint.setAiConfidenceScore(confidence);
+
+            String priority = readText(
+                    result,
+                    priorityAnalysis,
+                    "priority"
+            ).toUpperCase(Locale.ROOT);
+
+            if (priority.equals("LOW")
+                    || priority.equals("MEDIUM")
+                    || priority.equals("HIGH")
+                    || priority.equals("CRITICAL")) {
+
+                complaint.setPriority(priority);
+
+            } else {
+                complaint.setPriority("MEDIUM");
+                complaint.setRequiresHumanReview(true);
+            }
 
             boolean requiresHumanReview =
-                    result.path("requiresHumanReview").asBoolean(true);
+                    readBoolean(result, priorityAnalysis,
+                            "requiresHumanReview");
+
+            boolean descriptionClear =
+                    readBoolean(result, complaintAnalysis,
+                            "descriptionClear");
 
             if (confidence < MIN_AUTO_ASSIGN_CONFIDENCE
-                    || "CRITICAL".equals(complaint.getPriority())) {
+                    || "CRITICAL".equals(complaint.getPriority())
+                    || !descriptionClear) {
+
+                requiresHumanReview = true;
+            }
+
+            String departmentName = readText(
+                    result,
+                    departmentAnalysis,
+                    "responsibleDepartment",
+                    "departmentName",
+                    "recommendedDepartment"
+            );
+
+            if (!departmentName.isBlank()) {
+
+                Department department = departmentRepository
+                        .findAllByOrderByNameAsc()
+                        .stream()
+                        .filter(d -> d.getName()
+                                .equalsIgnoreCase(departmentName))
+                        .findFirst()
+                        .orElse(null);
+
+                if (department != null) {
+                    complaint.setDepartment(department);
+                } else {
+                    requiresHumanReview = true;
+
+                    log.warn(
+                            "AI recommended an unknown department: {}",
+                            departmentName
+                    );
+                }
+
+            } else {
                 requiresHumanReview = true;
             }
 
             complaint.setRequiresHumanReview(requiresHumanReview);
 
-            if (requiresHumanReview) {
-                log.info(
-                        "Human review required. Priority: {}, Confidence: {}",
-                        complaint.getPriority(),
-                        confidence
-                );
-                return;
-            }
+            log.info(
+                    "AI orchestration completed. Priority: {}, Confidence: {}, Human review: {}, Department: {}",
+                    complaint.getPriority(),
+                    confidence,
+                    requiresHumanReview,
+                    complaint.getDepartment() != null
+                            ? complaint.getDepartment().getName()
+                            : "Not assigned"
+            );
 
-            applyRecommendedCategory(result, complaint);
-            assignRecommendedDepartment(result, complaint);
+        } catch (ResponseStatusException exception) {
+            throw exception;
 
-        } catch (Exception e) {
-
-            complaint.setRequiresHumanReview(true);
+        } catch (Exception exception) {
 
             log.error(
-                    "AI complaint analysis failed for complaint: {}",
+                    "AI orchestration failed for complaint: {}",
                     complaint.getTitle(),
-                    e
+                    exception
+            );
+
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "AI complaint analysis failed. Please try again."
             );
         }
     }
 
-    private void applyRecommendedPriority(
-            JsonNode result,
-            Complaint complaint) {
+    private JsonNode getObjectNode(
+            JsonNode root,
+            String... fieldNames) {
 
-        String priority = result.path("priority")
-                .asText("MEDIUM")
-                .trim()
-                .toUpperCase(Locale.ROOT);
+        for (String fieldName : fieldNames) {
 
-        if (priority.equals("LOW")
-                || priority.equals("MEDIUM")
-                || priority.equals("HIGH")
-                || priority.equals("CRITICAL")) {
+            JsonNode node = root.path(fieldName);
 
-            complaint.setPriority(priority);
-            log.info("AI priority assigned: {}", priority);
+            if (node.isObject()) {
+                return node;
+            }
 
-        } else {
-            log.warn("Invalid AI priority received: {}", priority);
+            if (node.isTextual()) {
+                try {
+                    JsonNode parsed = objectMapper.readTree(node.asText());
+
+                    if (parsed != null && parsed.isObject()) {
+                        return parsed;
+                    }
+
+                } catch (Exception ignored) {
+                    log.debug("Could not parse AI result field: {}", fieldName);
+                }
+            }
         }
+
+        return objectMapper.createObjectNode();
     }
 
-    private void applyRecommendedCategory(
-            JsonNode result,
-            Complaint complaint) {
+    private boolean hasFalseValue(
+            JsonNode root,
+            JsonNode nested,
+            String... fieldNames) {
 
-        boolean categoryCorrect =
-                result.path("categoryCorrect").asBoolean(true);
+        for (String fieldName : fieldNames) {
 
-        if (categoryCorrect) {
-            return;
+            if (root.has(fieldName)
+                    && root.path(fieldName).isBoolean()
+                    && !root.path(fieldName).asBoolean()) {
+                return true;
+            }
+
+            if (nested.has(fieldName)
+                    && nested.path(fieldName).isBoolean()
+                    && !nested.path(fieldName).asBoolean()) {
+                return true;
+            }
         }
 
-        String recommendedCategory = result.path("recommendedCategory")
-                .asText("")
-                .toLowerCase(Locale.ROOT);
-
-        ComplaintCategory correctedCategory = null;
-
-        if (recommendedCategory.contains("pothole")
-                || recommendedCategory.contains("road")) {
-
-            correctedCategory = ComplaintCategory.ROAD_DAMAGE;
-
-        } else if (recommendedCategory.contains("drain")
-                || recommendedCategory.contains("sewage")) {
-
-            correctedCategory = ComplaintCategory.DRAINAGE;
-
-        } else if (recommendedCategory.contains("garbage")
-                || recommendedCategory.contains("waste")) {
-
-            correctedCategory = ComplaintCategory.GARBAGE;
-
-        } else if (recommendedCategory.contains("water")) {
-
-            correctedCategory = ComplaintCategory.WATER_LEAKAGE;
-
-        } else if (recommendedCategory.contains("street light")
-                || recommendedCategory.contains("streetlight")) {
-
-            correctedCategory = ComplaintCategory.STREET_LIGHT;
-
-        } else if (recommendedCategory.contains("traffic")
-                || recommendedCategory.contains("signal")) {
-
-            correctedCategory = ComplaintCategory.TRAFFIC_SIGNAL;
-        }
-
-        if (correctedCategory != null) {
-            complaint.setCategory(correctedCategory);
-            log.info("AI corrected category to: {}", correctedCategory);
-        }
+        return false;
     }
 
-    private void assignRecommendedDepartment(
-            JsonNode result,
-            Complaint complaint) {
+    private boolean readBoolean(
+            JsonNode root,
+            JsonNode nested,
+            String... fieldNames) {
 
-        String departmentName =
-                result.path("responsibleDepartment").asText("").trim();
+        for (String fieldName : fieldNames) {
 
-        if (departmentName.isBlank()) {
-            return;
+            if (root.has(fieldName)
+                    && root.path(fieldName).isBoolean()) {
+                return root.path(fieldName).asBoolean();
+            }
+
+            if (nested.has(fieldName)
+                    && nested.path(fieldName).isBoolean()) {
+                return nested.path(fieldName).asBoolean();
+            }
         }
 
-        Department department = departmentRepository
-                .findAllByOrderByNameAsc()
-                .stream()
-                .filter(d -> d.getName().equalsIgnoreCase(departmentName))
-                .findFirst()
-                .orElse(null);
+        return false;
+    }
 
-        if (department != null) {
-            complaint.setDepartment(department);
-            log.info("AI assigned department: {}", department.getName());
-        } else {
-            log.warn("AI recommended department not found: {}", departmentName);
+    private int readInteger(
+            JsonNode root,
+            JsonNode nested,
+            String fieldName) {
+
+        if (root.has(fieldName) && root.path(fieldName).canConvertToInt()) {
+            return root.path(fieldName).asInt();
         }
+
+        if (nested.has(fieldName)
+                && nested.path(fieldName).canConvertToInt()) {
+            return nested.path(fieldName).asInt();
+        }
+
+        return 0;
+    }
+
+    private String readText(
+            JsonNode root,
+            JsonNode nested,
+            String... fieldNames) {
+
+        for (String fieldName : fieldNames) {
+
+            String value = root.path(fieldName).asText("").trim();
+
+            if (!value.isBlank()) {
+                return value;
+            }
+
+            value = nested.path(fieldName).asText("").trim();
+
+            if (!value.isBlank()) {
+                return value;
+            }
+        }
+
+        return "";
     }
 
     @Override
