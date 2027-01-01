@@ -1,6 +1,8 @@
 
 package com.civicconnect.service;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -8,6 +10,9 @@ import java.io.IOException;
 
 @Service
 public class ComplaintAnalysisAgent {
+
+    private static final Logger log =
+            LoggerFactory.getLogger(ComplaintAnalysisAgent.class);
 
     private final GeminiService geminiService;
 
@@ -22,114 +27,166 @@ public class ComplaintAnalysisAgent {
             MultipartFile image
     ) throws IOException {
 
+        boolean imageProvided = image != null && !image.isEmpty();
+
         String prompt = """
-                You are Agent 1: Complaint Validation Agent of CivicConnect.
+                You are Agent 1 of CivicConnect:
+                Complaint Validation and Image Authenticity Agent.
 
-                Your responsibility is to validate the citizen's complaint
-                before any other AI agent can process it.
+                Your job is to validate the complaint and examine the actual
+                uploaded image before allowing other agents to process it.
 
-                TITLE:
+                COMPLAINT TITLE:
                 %s
 
-                DESCRIPTION:
+                COMPLAINT DESCRIPTION:
                 %s
 
                 CITIZEN SELECTED CATEGORY:
                 %s
 
-                VALIDATION RULES:
+                IMAGE PROVIDED:
+                %s
+
+                CATEGORY VALIDATION:
 
                 1. Understand the actual problem described by the citizen.
 
-                2. Check whether the selected category genuinely matches
-                   the actual problem.
+                2. Check whether the selected category matches the actual
+                   problem, not merely related keywords.
 
-                3. Do not consider a category correct simply because
-                   the complaint contains related keywords.
+                3. If the category is incorrect, categoryMatches must be false
+                   and citizenCorrectionRequired must be true.
 
-                4. Check whether the description provides enough information
-                   to understand the actual problem.
+                4. Never silently change the citizen's selected category.
 
-                5. Mark descriptionClear as false when the description is
-                   vague, incomplete, contradictory or insufficient to
-                   identify the actual problem.
+                DESCRIPTION VALIDATION:
 
-                6. If an image is provided, inspect its actual visual content.
+                5. Check whether the description is clear and sufficient.
 
-                7. Check whether the image supports the complaint description.
+                6. If the description is vague or incomplete, set
+                   descriptionClear to false.
 
-                8. Never invent visual evidence.
+                IMAGE RELEVANCE VALIDATION:
 
-                9. If the selected category is incorrect, set
-                   citizenCorrectionRequired to true.
+                7. Examine the actual uploaded image.
 
-                10. If the image clearly contradicts the complaint,
-                    set citizenCorrectionRequired to true.
+                8. Check whether the image visually supports the complaint.
 
-                11. If the description is unclear but the category is
-                    reasonably identifiable, do not automatically reject
-                    the complaint. Set descriptionClear to false.
+                9. If the image is unrelated to the complaint,
+                   imageMatches must be false.
 
-                12. If no image is provided, imageMatches must be true.
-                    Missing images alone must never invalidate a complaint.
+                10. Never invent visual evidence.
 
-                13. Never silently change the citizen's selected category.
+                IMAGE AUTHENTICITY VALIDATION:
 
-                14. Never allow an uncertain category match to be marked
-                    as correct merely to continue processing.
+                11. Assess whether the image appears to be an original
+                    real-world photograph or synthetic/generated content.
 
-                CATEGORY VALIDATION EXAMPLES:
+                12. Look at the visual content for multiple indicators:
+                    unnatural structures, inconsistent lighting, impossible
+                    reflections, distorted objects, synthetic textures,
+                    inconsistent backgrounds and other visual anomalies.
 
-                Example 1:
-                Selected category: ROAD_DAMAGE
-                Description: There is a large pothole on the road.
-                categoryMatches: true
+                13. Do not use the filename, file extension or MIME type
+                    as evidence of image authenticity.
 
-                Example 2:
-                Selected category: WATER_LEAKAGE
-                Description: There is a large pothole on the road.
-                categoryMatches: false
-                recommendedCategory: ROAD_DAMAGE
-                citizenCorrectionRequired: true
+                14. Do not classify an image as AI-generated based on
+                    one visual anomaly.
 
-                Example 3:
-                Selected category: ROAD_DAMAGE
-                Description: Something is wrong near my street.
-                categoryMatches: false
-                descriptionClear: false
-                citizenCorrectionRequired: true
+                15. If the image strongly appears AI-generated:
+                    aiGeneratedImage = true
+                    imageAuthenticity = "LIKELY_AI_GENERATED"
+                    citizenCorrectionRequired = true
+                    imageMatches = false
 
-                Example 4:
-                Selected category: ROAD_DAMAGE
-                Description: There are small cracks on the road.
-                categoryMatches: true
-                descriptionClear: true
+                16. If the image appears to be an illustration, synthetic
+                    graphic or computer-generated scene rather than a
+                    photograph:
+                    aiGeneratedImage = true
+                    imageAuthenticity = "LIKELY_SYNTHETIC"
+                    citizenCorrectionRequired = true
+                    imageMatches = false
+
+                17. If the image appears to be a genuine photograph:
+                    aiGeneratedImage = false
+                    imageAuthenticity = "LIKELY_REAL"
+
+                18. If authenticity cannot be determined:
+                    aiGeneratedImage = false
+                    imageAuthenticity = "UNCERTAIN"
+                    requiresHumanReview = true
+
+                19. Do not claim an uncertain image is AI-generated.
+
+                20. Give imageAuthenticityConfidence as an integer from
+                    0 to 100. This is your visual assessment confidence,
+                    not a scientifically calibrated probability.
+
+                NO IMAGE:
+
+                21. If no image is provided:
+                    imageMatches = true
+                    aiGeneratedImage = false
+                    imageAuthenticity = "NO_IMAGE"
+                    imageAuthenticityConfidence = 0
+                    requiresHumanReview = false
+
+                FINAL DECISION:
+
+                22. A likely AI-generated or synthetic image must be rejected.
+
+                23. A mismatched category or unrelated image must require
+                    citizen correction.
+
+                24. Uncertain authenticity must require human review.
+
+                25. Never mark an uncertain result as genuine just to
+                    allow the complaint to proceed.
 
                 Return ONLY valid JSON in this exact structure:
 
                 {
-                  "summary": "Short summary of the actual complaint",
+                  "summary": "Short summary of complaint",
                   "categoryMatches": true,
                   "imageMatches": true,
                   "descriptionClear": true,
                   "citizenCorrectionRequired": false,
                   "recommendedCategory": "ROAD_DAMAGE",
-                  "reason": "Explain the validation result"
+                  "imageAuthenticity": "LIKELY_REAL",
+                  "aiGeneratedImage": false,
+                  "imageAuthenticityConfidence": 90,
+                  "requiresHumanReview": false,
+                  "reason": "Explain the validation decision"
                 }
 
-                Return boolean values as actual JSON booleans.
-                Do not include Markdown.
-                Do not include text outside the JSON.
-                """.formatted(title, description, category);
+                Allowed imageAuthenticity values:
+                LIKELY_REAL
+                LIKELY_AI_GENERATED
+                LIKELY_SYNTHETIC
+                UNCERTAIN
+                NO_IMAGE
 
-        if (image != null && !image.isEmpty()) {
-            return geminiService.askGeminiWithImage(
-                    prompt,
-                    image.getBytes(),
-                    image.getContentType()
-            );
+                Return actual JSON booleans and an integer confidence.
+                Do not return Markdown or text outside the JSON.
+                """.formatted(
+                title,
+                description,
+                category,
+                imageProvided ? "YES" : "NO"
+        );
+
+        if (!imageProvided) {
+            log.info("Agent 1: No image supplied. Validating complaint text.");
+            return geminiService.askGemini(prompt);
         }
 
-        return geminiService.askGemini(prompt);
+        log.info("Agent 1: Sending actual image content to Gemini.");
+
+        return geminiService.askGeminiWithImage(
+                prompt,
+                image.getBytes(),
+                image.getContentType()
+        );
     }
 }

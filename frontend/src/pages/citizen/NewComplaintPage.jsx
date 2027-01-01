@@ -8,18 +8,27 @@ import PageHeader from '../../components/ui/PageHeader.jsx'
 import { SelectField, TextArea, TextField } from '../../components/ui/Form.jsx'
 import ImageUploader from '../../components/common/ImageUploader.jsx'
 import LocationPicker from '../../components/map/LocationPicker.jsx'
+import VoiceInput from '../../components/common/VoiceInput.jsx'
+import { useLanguage } from '../../context/LanguageContext.jsx'
 import useToast from '../../hooks/useToast.js'
 import { submitComplaint } from '../../services/citizenService.js'
 import { CATEGORY_LABELS } from '../../utils/status.js'
 import { validateComplaint } from '../../utils/validators.js'
 
-const CATEGORY_OPTIONS = Object.entries(CATEGORY_LABELS).map(
-  ([value, label]) => ({ value, label })
-)
+const CATEGORY_TRANSLATION_KEYS = {
+  ROAD_DAMAGE: 'roads',
+  DRAINAGE: 'drainage',
+  GARBAGE: 'garbage',
+  WATER_LEAKAGE: 'waterSupply',
+  STREET_LIGHT: 'streetLight',
+  TRAFFIC_SIGNAL: 'traffic',
+  OTHERS: 'other',
+}
 
 export default function NewComplaintPage() {
   const toast = useToast()
   const navigate = useNavigate()
+  const { t } = useLanguage()
 
   const [values, setValues] = useState({
     title: '',
@@ -39,22 +48,29 @@ export default function NewComplaintPage() {
   const [submitting, setSubmitting] = useState(false)
   const [resolving, setResolving] = useState(false)
 
-  const set = (field) => (e) => {
+  const categoryOptions = Object.entries(CATEGORY_LABELS).map(
+    ([value, label]) => ({
+      value,
+      label: t(CATEGORY_TRANSLATION_KEYS[value]) || label,
+    }),
+  )
+
+  const set = (field) => (value) => {
+    const nextValue =
+      typeof value === 'string' ? value : value.target.value
+
     setValues((previous) => ({
       ...previous,
-      [field]: e.target.value,
+      [field]: nextValue,
     }))
   }
 
-  const mergeLocation = useCallback(
-    (partial) => {
-      setLocation((previous) => ({
-        ...previous,
-        ...partial,
-      }))
-    },
-    []
-  )
+  const mergeLocation = useCallback((partial) => {
+    setLocation((previous) => ({
+      ...previous,
+      ...partial,
+    }))
+  }, [])
 
   async function onSubmit(event) {
     event.preventDefault()
@@ -69,7 +85,7 @@ export default function NewComplaintPage() {
     setFormError(null)
 
     if (Object.keys(found).length) {
-      setFormError('Please fix the highlighted fields and try again.')
+      setFormError(t('formError'))
       return
     }
 
@@ -84,7 +100,11 @@ export default function NewComplaintPage() {
         image,
       })
 
-      toast.success(`Complaint #${created.id} submitted successfully.`)
+      toast.success(
+        created.requiresHumanReview
+          ? `${t('reviewSubmitted')} (#${created.id})`
+          : `${t('submitted')} (#${created.id})`,
+      )
 
       navigate(`/citizen/complaints/${created.id}`, {
         replace: true,
@@ -99,6 +119,7 @@ export default function NewComplaintPage() {
 
       setErrors(fieldErrors)
       setFormError(err.message || 'Unable to submit your complaint.')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
     } finally {
       setSubmitting(false)
     }
@@ -107,45 +128,71 @@ export default function NewComplaintPage() {
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader
-        title="Register a new complaint"
-        subtitle="Describe the problem, add a photo and pin the exact location."
+        title={t('newComplaint')}
+        subtitle={t('complaintSubtitle')}
       />
+
+      <div className="mb-5 rounded-xl border border-blue-100 bg-blue-50/70 p-3 text-sm text-blue-900">
+        <p className="font-semibold">{t('voiceHelp')}</p>
+        <p className="mt-1 text-xs text-blue-700">
+          You can type or speak in your selected language.
+        </p>
+      </div>
 
       <form onSubmit={onSubmit} noValidate className="space-y-6">
         {formError && <Alert type="error">{formError}</Alert>}
 
-        <Card className="space-y-4 p-5 sm:p-6">
+        <Card className="space-y-5 p-4 sm:p-6">
           <h2 className="text-base font-semibold text-ink">
-            1. What is the problem?
+            {t('problem')}
           </h2>
 
-          <TextField
-            label="Complaint title"
-            value={values.title}
-            onChange={set('title')}
-            error={errors.title}
-            maxLength={150}
-            placeholder="e.g. Large pothole near the bus stop"
-          />
+          <div>
+            <TextField
+              label={t('title')}
+              value={values.title}
+              onChange={set('title')}
+              error={errors.title}
+              maxLength={150}
+              placeholder={t('titlePlaceholder')}
+            />
+            <VoiceInput
+              value={values.title}
+              onChange={(value) => setValues((previous) => ({
+                ...previous,
+                title: value,
+              }))}
+            />
+          </div>
 
           <SelectField
-            label="Category"
+            label={t('category')}
             value={values.category}
             onChange={set('category')}
             error={errors.category}
-            placeholder="Select a category"
-            options={CATEGORY_OPTIONS}
+            placeholder={t('selectCategory')}
+            options={categoryOptions}
           />
 
-          <TextArea
-            label="Description"
-            value={values.description}
-            onChange={set('description')}
-            error={errors.description}
-            maxLength={2000}
-            placeholder="Describe what is wrong, how long it has been there and any danger it causes."
-            hint={`${values.description.length}/2000`}
-          />
+          <div>
+            <TextArea
+              label={t('description')}
+              value={values.description}
+              onChange={set('description')}
+              error={errors.description}
+              maxLength={2000}
+              rows={6}
+              placeholder={t('descriptionPlaceholder')}
+              hint={`${values.description.length}/2000`}
+            />
+            <VoiceInput
+              value={values.description}
+              onChange={(value) => setValues((previous) => ({
+                ...previous,
+                description: value,
+              }))}
+            />
+          </div>
 
           <ImageUploader
             file={image}
@@ -154,9 +201,9 @@ export default function NewComplaintPage() {
           />
         </Card>
 
-        <Card className="space-y-4 p-5 sm:p-6">
+        <Card className="space-y-4 p-4 sm:p-6">
           <h2 className="text-base font-semibold text-ink">
-            2. Where is it?
+            {t('location')}
           </h2>
 
           <LocationPicker
@@ -167,13 +214,14 @@ export default function NewComplaintPage() {
           />
         </Card>
 
-        <div className="flex justify-end gap-3">
+        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <Button
             variant="secondary"
             onClick={() => navigate(-1)}
             disabled={submitting}
+            className="w-full sm:w-auto"
           >
-            Cancel
+            {t('cancel')}
           </Button>
 
           <Button
@@ -181,12 +229,13 @@ export default function NewComplaintPage() {
             size="lg"
             loading={submitting}
             disabled={resolving || submitting}
+            className="w-full sm:w-auto"
           >
             {resolving
-              ? 'Finding address…'
+              ? t('findingAddress')
               : submitting
-                ? 'AI is processing your complaint…'
-                : 'Submit complaint'}
+                ? t('processing')
+                : t('submit')}
           </Button>
         </div>
       </form>
